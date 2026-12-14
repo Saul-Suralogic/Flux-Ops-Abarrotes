@@ -1,13 +1,23 @@
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 
-export function createApp() {
+export function createApp(checkReady?: () => Promise<void>) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
   app.get('/health', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ status: 'ok', service: 'flux-ops-api' });
+  });
+  app.get('/ready', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (!checkReady) throw new Error('Database unavailable');
+      await checkReady();
+      res.json({ status: 'ready' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
   });
   app.use((_req, res) => {
     res.status(404).json({ error: 'NOT_FOUND' });
